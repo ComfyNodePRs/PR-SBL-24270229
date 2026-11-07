@@ -1,6 +1,6 @@
 # SBL
 
-SBL is a collection of utility custom nodes for ComfyUI. Find all six nodes in the **SBL** category. Each node includes a description, and its fields show help text when hovered over in a current ComfyUI frontend.
+SBL is a collection of utility custom nodes for ComfyUI. Find all seven nodes in the **SBL** category. Each node includes a description, and its fields show help text when hovered over in a current ComfyUI frontend.
 
 ## Included nodes
 
@@ -39,7 +39,25 @@ The four optional sockets are Python-declared inputs and remain disconnected unl
 
 Produce a numeric seed and a compatible ComfyUI random-noise object. Enter `seed` manually for reproducible sampling, or click **🎲 Randomize** to generate another seed.
 
-**Field:** `seed` is a nonnegative integer from 0 through **9,007,199,254,740,991** (`2^53 - 1`), the exact-integer range supported by JavaScript. This prevents silent rounding of extremely large seeds in ComfyUI's frontend. The Randomize button continues to choose seeds below `2^50`. When `seed` is promoted to the outside of a ComfyUI Subgraph, a matching **🎲 Randomize** button appears **directly below the exposed seed field** and follows it when you reorder the subgraph fields. The outer subgraph also sizes itself to the visible controls, so an outdated minimum height cannot leave an unshrinkable blank area below the button and fields. Clicking it immediately changes that subgraph instance’s exposed seed, which then stays fixed until manually changed again. Each subgraph instance has its own seed; if an outside connection supplies the seed, the button leaves the connected value alone. The exposed seed field retains its hover tooltip. **Outputs:** integer `seed` and a `NOISE` object using that seed.
+**Field:** `seed` is a nonnegative integer from 0 through **9,007,199,254,740,991** (`2^53 - 1`), the exact-integer range supported by JavaScript. This prevents silent rounding of extremely large seeds in ComfyUI's frontend. The Randomize button continues to choose seeds below `2^50`. The read-only **Last used** field below the button records the seed submitted for the previous queued run, before the built-in after-generate control can change `seed` again. Click the field to select the value, then press **Ctrl+C** to copy it. The last value is saved with the workflow. When `seed` is promoted to the outside of a ComfyUI Subgraph, a matching **🎲 Randomize** button appears **directly below the exposed seed field** and follows it when you reorder the subgraph fields. The outer subgraph also sizes itself to the visible controls, so an outdated minimum height cannot leave an unshrinkable blank area below the button and fields. Clicking it immediately changes that subgraph instance’s exposed seed, which then stays fixed until manually changed again. Each subgraph instance has its own seed; if an outside connection supplies the seed, the button leaves the connected value alone. The exposed seed field retains its hover tooltip. **Outputs:** integer `seed` and a `NOISE` object using that seed.
+
+### Random Number
+
+Generate a number within an inclusive **Min** and **Max** interval, with a selectable number of decimal places. The current result is visible in the editable **Number** field. This node produces two outputs simultaneously: `float` (FLOAT) and `integer` (INT). The integer is obtained by **truncating the float toward zero**, consistent with SBL Math Evaluator. At precision `0`, the float output still has type FLOAT, but its value is a whole number.
+
+**Fields, in order:**
+
+1. `min`: inclusive lower bound, initially `0`.
+2. `max`: inclusive upper bound, initially `100`.
+3. `precision`: dropdown `0`, `1`, `2`, `3`, `4`. Precision `0` generates integers; higher settings generate values in increments of `0.1`, `0.01`, `0.001` or `0.0001`. The **Min**, **Max**, and **Number** fields all follow this setting for their displayed decimal places and editing steps. Changing Precision rounds existing Min/Max values to the newly selected precision.
+4. `number`: editable current value, initially `0`. It is restricted to the chosen range and rounded to the selected precision when the controls change.
+5. `control_after_generate`: dropdown `Fixed`, `Increment`, `Decrement`, `Randomize`, initially `Fixed`.
+6. **🎲 Randomize**: button, enabled in **all four modes** when Number is unconnected and the interval is valid. It selects a new value **immediately**, uniformly from the values allowed at the selected precision, including endpoints when representable.
+7. **Last used**: read-only, copyable text field. It shows the number submitted for the **previous run**, even when Number has already advanced to the next random/incremented/decremented value. Click to select and press **Ctrl+C**; the last value is saved with the workflow.
+
+The after-generate control changes **Number for the next run, after the current prompt has been queued**. `Fixed` preserves it; `Increment` and `Decrement` move one precision step without passing the respective bounds; `Randomize` picks another number inside the interval. Switching Min, Max or Precision re-snaps the displayed Number as needed. Changing Precision also rounds Min and Max; a very narrow interval can therefore collapse to a single value at a coarser precision. A range must have at least one representable number, otherwise generation reports an error. Min and Max must be in order and are limited to ±1,000,000,000 so all four-decimal grid positions remain within JavaScript's safe integer range.
+
+The after-generate modes and button are frontend controls, just like the Seed node's button. A direct API prompt without the ComfyUI browser submits the supplied `number` unchanged rather than generating a hidden random value. On a Subgraph, promote **Number** and the other fields as desired; the input values are preserved, but the custom button and Last used field stay inside the original node. If Number has an incoming connection, that connection supplies the value and overrides manual changes. Automatic changes and the manual button are also suspended when Min, Max or Precision are externally connected, because the frontend cannot determine the linked values for a safe random draw. For an externally connected Number or seed input, Last used says `(connected input)` instead of reporting a potentially incorrect local value.
 
 ### Math Scratchpad
 
@@ -55,7 +73,9 @@ It supports YuE2's usual two-voice ABC notation, including standard note lengths
 
 The node estimates score length from the ABC time signature, tempo and bar count, then generates an upward-rounded maximum duration that includes any requested padding. The generated maximum is a **ceiling**, not a promise of exact song length. **Empty or whitespace-only ABC inputs are treated as a no-op:** all numeric outputs are `0` and all string outputs are empty, regardless of `padding_seconds`. Invalid nonempty ABC still produces an explicit validation error.
 
-**Fields:** `abc` accepts an incoming ABC string; `padding_seconds` adds 0 to 30 seconds to the recommended ceiling. The `info` output reports Vocal notes transferred and Ins notes affected by overlaps. **Outputs:** `abc` (instrumental-ready score), `lyrics` (section tags), `max_duration` (rounded duration ceiling), `score_seconds` (theoretical duration), `bars`, `bpm` and `info` (diagnostics). Connect `abc`, `lyrics` and `max_duration` to the corresponding YuE2 generation inputs.
+**Fields:** `abc` accepts an incoming ABC string; `padding_seconds` adds 0 to 30 seconds to the recommended ceiling. The `info` output reports Vocal notes transferred and Ins notes affected by overlaps. **Outputs, in order:** `abc` (instrumental-ready score), `lyrics` (section tags), `max_duration` (rounded duration ceiling), `score_seconds` (theoretical duration), `bars`, `bpm`, `info` (diagnostics), and `error` (BOOLEAN). The new `error` output is appended, so existing output socket indices remain unchanged. Connect `abc`, `lyrics` and `max_duration` to the corresponding YuE2 generation inputs.
+
+**Error handling:** When the ABC is invalid or conversion fails, the node returns empty strings for `abc` and `lyrics`, zeroes for all numeric outputs, and a diagnostic beginning with `ERROR:` in `info`. The new `error` output is `True`, instead of throwing a Python exception. A valid score returns `False`. Empty/whitespace-only ABC remains a successful no-op with empty/zero outputs and `error=False`. Connect `error` to your **Halt Toggle** to stop the downstream workflow if preparation fails. Errors that occur before this node executes, such as disconnected required inputs or invalid input types rejected by ComfyUI, are outside this output's control.
 
 ## Installation
 

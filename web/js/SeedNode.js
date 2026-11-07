@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { addLastUsedWidget } from "./LastUsedWidget.js";
 
 const SEED_NODE_TYPE = "SBL_Seed";
 const BUTTON_LABEL = "🎲 Randomize";
@@ -346,8 +347,11 @@ app.registerExtension({
             const result = originalCreated?.apply(this, args);
             // The seed widget is created by ComfyUI after node construction.
             setTimeout(() => {
-                if (findWidget(this, "seed") && !findWidget(this, BUTTON_LABEL)) {
-                    addRandomButton(this, () => findWidget(this, "seed"));
+                if (findWidget(this, "seed")) {
+                    if (!findWidget(this, BUTTON_LABEL)) {
+                        addRandomButton(this, () => findWidget(this, "seed"));
+                    }
+                    addLastUsedWidget(this, "seed");
                     expandToFit(this);
                 }
             }, 100);

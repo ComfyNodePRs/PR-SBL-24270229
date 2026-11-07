@@ -2,7 +2,8 @@
   "SBL_GlobalPrompt": "Outputs reusable positive and negative prompt strings.",
   "SBL_Resolution": "Select presets or custom width/height, snap dimensions to a multiple and optionally cap megapixels while keeping the aspect ratio.",
   "SBL_MathEvaluator": "Evaluates mathematical expressions and multi-line math programs with numeric outputs.",
-  "SBL_Seed": "Outputs a seed and ComfyUI noise object with a frontend randomize control.",
+  "SBL_Seed": "Outputs a seed and ComfyUI noise object with a frontend randomize control and a copyable Last used field showing the previous queued seed.",
+  "SBL_RandomNumber": "Outputs a bounded precision-aware number as both FLOAT and INT, with Fixed/Increment/Decrement/Randomize after-generate control, an always-available manual Randomize button, and a copyable Last used display.",
   "SBL_MathScratchpadNode": "Interactive multi-line mathematical scratchpad with variables, functions, loops, comprehensions, and displayed output.",
-  "SBL_YuE2Instrumental": "Converts a YuE2 ABC score to instrumental-only music by transferring Vocal melody notes to Ins with Vocal-first handling of overlaps, while preserving timing and chords, generating section-only lyrics from ABC comments, and calculating a safe maximum duration from meter, tempo, and instrumental bar count. Outputs abc, lyrics, and max_duration for YuE2 Generate Music."
+  "SBL_YuE2Instrumental": "Converts a YuE2 ABC score to instrumental-only music by transferring Vocal melody notes to Ins with Vocal-first handling of overlaps, preserving timing and chords, generating section-only lyrics, and calculating a safe maximum duration. Invalid ABC returns empty outputs and error=True with diagnostics in info, allowing a Halt Toggle to stop the run."
 }

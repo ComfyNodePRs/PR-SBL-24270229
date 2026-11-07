@@ -14,7 +14,8 @@ class YuE2Instrumental:
     DESCRIPTION = (
         "Transfer pitched Vocal notes to YuE2's Ins melody voice, preserving timing "
         "and chord symbols. Vocal takes priority wherever the two melodies overlap. "
-        "Empty ABC returns zero numeric outputs and empty strings."
+        "Empty ABC returns zero numeric outputs and empty strings. "
+        "Conversion errors return an error=True output and details in info instead of raising."
     )
     OUTPUT_TOOLTIPS = (
         "ABC with the Vocal melody transferred to Ins and the Vocal part replaced by rests; chord symbols are preserved.",
@@ -24,6 +25,7 @@ class YuE2Instrumental:
         "Number of measures in the two-voice score.",
         "Tempo from the Q: field (beats per minute).",
         "Transfer summary, including the number of Vocal notes and overlapping Ins events.",
+        "True if ABC validation or conversion failed; False on success or empty ABC. Connect to a Halt Toggle.",
     )
     SECTION_ALIASES = {"prechorus": "pre-chorus", "pre chorus": "pre-chorus", "pre_chorus": "pre-chorus"}
     KNOWN_SECTIONS = {
@@ -53,8 +55,8 @@ class YuE2Instrumental:
                 "tooltip": "Add 0–30 seconds to the calculated score length before rounding up the recommended maximum duration."}),
         }}
 
-    RETURN_TYPES = ("STRING", "STRING", "FLOAT", "FLOAT", "INT", "FLOAT", "STRING")
-    RETURN_NAMES = ("abc", "lyrics", "max_duration", "score_seconds", "bars", "bpm", "info")
+    RETURN_TYPES = ("STRING", "STRING", "FLOAT", "FLOAT", "INT", "FLOAT", "STRING", "BOOLEAN")
+    RETURN_NAMES = ("abc", "lyrics", "max_duration", "score_seconds", "bars", "bpm", "info", "error")
     FUNCTION = "process"
     CATEGORY = "SBL"
 
@@ -373,18 +375,25 @@ class YuE2Instrumental:
 
     @classmethod
     def process(cls, abc, padding_seconds):
-        # An empty upstream Generate ABC result is a valid no-op.  Keep all
-        # output types consistent with RETURN_TYPES and ignore padding when
-        # there is no score to measure.
-        if not abc or not abc.strip():
-            return "", "", 0.0, 0.0, 0, 0.0, ""
-        instrumental, bars, bpm, score_seconds, moved, affected = cls._transfer(abc)
-        sections = cls._extract_sections(instrumental)
-        lyrics = "\n".join(f"[{section}]" for section in sections)
-        max_duration = float(max(0.04, min(900.0, math.ceil(score_seconds + float(padding_seconds)))))
-        info = (
-            f"{bpm:g} BPM | {bars} bars | theoretical {score_seconds:.2f}s | "
-            f"max_duration {max_duration:.1f}s | sections: {' > '.join(sections)} | "
-            f"Vocal notes transferred: {moved} | overlapping Ins notes reduced: {affected}"
-        )
-        return instrumental, lyrics, max_duration, float(score_seconds), int(bars), float(bpm), info
+        try:
+            # An empty upstream Generate ABC result is a valid no-op. Keep all
+            # output types consistent and ignore padding for an empty score.
+            if not abc or not abc.strip():
+                return "", "", 0.0, 0.0, 0, 0.0, "", False
+            instrumental, bars, bpm, score_seconds, moved, affected = cls._transfer(abc)
+            sections = cls._extract_sections(instrumental)
+            lyrics = "\n".join(f"[{section}]" for section in sections)
+            max_duration = float(max(0.04, min(900.0, math.ceil(score_seconds + float(padding_seconds)))))
+            info = (
+                f"{bpm:g} BPM | {bars} bars | theoretical {score_seconds:.2f}s | "
+                f"max_duration {max_duration:.1f}s | sections: {' > '.join(sections)} | "
+                f"Vocal notes transferred: {moved} | overlapping Ins notes reduced: {affected}"
+            )
+            return instrumental, lyrics, max_duration, float(score_seconds), int(bars), float(bpm), info, False
+        except Exception as exc:
+            # Do not hand invalid or partly converted ABC to downstream nodes.
+            # The BOOLEAN output lets workflow controls stop the run explicitly.
+            message = str(exc).strip() or type(exc).__name__
+            if not message.startswith("YuE2 Instrumental:"):
+                message = f"YuE2 Instrumental: {message}"
+            return "", "", 0.0, 0.0, 0, 0.0, f"ERROR: {message}", True
